@@ -26,14 +26,26 @@ the pattern paperless will reuse.)
 > state** is lost — you re-add active torrents. The **downloaded data on NFS is
 > untouched** (same `transmission-data` PVC + `Retain` PV).
 
-## LoadBalancer services (why 0.5.0)
+## LoadBalancer services (why 0.5.0 and 0.7.0)
 
-Two MetalLB `LoadBalancer` Services share one IP (`metallb.io/allow-shared-ip`),
-split TCP (peer + rpc) / UDP (peer), with `externalTrafficPolicy: Local` to
-preserve the peer source IP. `common.service` gained optional `loadBalancerIP` +
-`externalTrafficPolicy` in 0.5.0 to render these — standard Service fields, so
-they stay in the chart rather than an escape hatch. transmission is reached at the
-LB IP (no Traefik IngressRoute).
+Two MetalLB `LoadBalancer` Services share one IP per address family
+(`metallb.io/allow-shared-ip`), split TCP (peer + rpc) / UDP (peer), with
+`externalTrafficPolicy: Local` to preserve the peer source IP. `common.service`
+gained optional `loadBalancerIP` + `externalTrafficPolicy` in 0.5.0 to render
+these — standard Service fields, so they stay in the chart rather than an escape
+hatch. transmission is reached at the LB IP (no Traefik IngressRoute).
+
+Since 0.7.0 (`ipFamilyPolicy` + `ipFamilies`) both Services are dual-stack, IPv4
+primary. MetalLB cannot take two addresses in `spec.loadBalancerIP`, so both are
+pinned with the `metallb.io/loadBalancerIPs` annotation instead.
+
+**RPC over IPv6:** `rpc-bind-address` is `::`. libevent binds without
+`IPV6_V6ONLY`, so the socket accepts both families, and IPv4 clients may show
+up in v4-mapped form (`::ffff:10.x`). The allow-list (`WHITELIST` /
+`rpc-whitelist`) therefore lists both forms plus the IPv6 LAN prefix.
+Transmission matches these as plain wildcard strings, not CIDRs. IPv6
+**egress** stays fully blocked by the NetworkPolicy; only inbound IPv6 is
+added, and replies to it pass because the policy is stateful.
 
 ## LinuxServer.io security pattern
 

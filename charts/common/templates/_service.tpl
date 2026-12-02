@@ -13,6 +13,8 @@ service, or web + metrics on different specs). Each list item:
       annotations: {...}       # optional
       loadBalancerIP: 10.0.0.1 # optional; only meaningful for type: LoadBalancer
       externalTrafficPolicy: Local  # optional; Local preserves the client source IP
+      ipFamilyPolicy: RequireDualStack  # optional; SingleStack | PreferDualStack | RequireDualStack
+      ipFamilies: [IPv4, IPv6]  # optional; the first entry is the primary family and is immutable
       ports: [...]
 
 A service is skipped when its own `enabled` is explicitly false.
@@ -45,6 +47,13 @@ spec:
   {{- end }}
   {{- with $svc.externalTrafficPolicy }}
   externalTrafficPolicy: {{ . }}
+  {{- end }}
+  {{- with $svc.ipFamilyPolicy }}
+  ipFamilyPolicy: {{ . }}
+  {{- end }}
+  {{- with $svc.ipFamilies }}
+  ipFamilies:
+{{ toYaml . | indent 4 }}
   {{- end }}
   selector:
   {{- with $svc.selector }}
