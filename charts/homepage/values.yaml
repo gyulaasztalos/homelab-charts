@@ -369,6 +369,10 @@ services:
   - name: homepage
     enabled: true
     type: ClusterIP
+    ipFamilyPolicy: PreferDualStack
+    ipFamilies:
+      - IPv6
+      - IPv4
     ports:
       - name: http
         protocol: TCP

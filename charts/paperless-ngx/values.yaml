@@ -322,6 +322,10 @@ services:
   - name: paperless-ngx
     enabled: true
     type: ClusterIP
+    ipFamilyPolicy: PreferDualStack
+    ipFamilies:
+      - IPv6
+      - IPv4
     ports:
       - name: webui
         port: 8000

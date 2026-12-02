@@ -426,8 +426,8 @@ services:
     externalTrafficPolicy: Local
     ipFamilyPolicy: RequireDualStack
     ipFamilies:
-      - IPv4
       - IPv6
+      - IPv4
     annotations:
       metallb.io/allow-shared-ip: "true"
       metallb.io/loadBalancerIPs: "10.0.0.32,fd00::32"
@@ -446,8 +446,8 @@ services:
     externalTrafficPolicy: Local
     ipFamilyPolicy: RequireDualStack
     ipFamilies:
-      - IPv4
       - IPv6
+      - IPv4
     annotations:
       metallb.io/allow-shared-ip: "true"
       metallb.io/loadBalancerIPs: "10.0.0.32,fd00::32"

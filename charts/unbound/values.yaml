@@ -624,8 +624,8 @@ services:
     type: ClusterIP
     ipFamilyPolicy: PreferDualStack
     ipFamilies:
-      - IPv4
       - IPv6
+      - IPv4
     ports:
       - name: dns-udp
         protocol: UDP

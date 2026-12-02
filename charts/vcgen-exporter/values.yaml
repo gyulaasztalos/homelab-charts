@@ -165,6 +165,10 @@ services:
   - name: vcgen-exporter-metrics
     enabled: true
     type: ClusterIP
+    ipFamilyPolicy: PreferDualStack
+    ipFamilies:
+      - IPv6
+      - IPv4
     selector:
       app.kubernetes.io/name: vcgen-exporter
       app.kubernetes.io/instance: vcgen-exporter

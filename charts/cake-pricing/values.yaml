@@ -206,6 +206,10 @@ services:
   - name: cake-pricing
     enabled: true
     type: ClusterIP
+    ipFamilyPolicy: PreferDualStack
+    ipFamilies:
+      - IPv6
+      - IPv4
     selector:
       app.kubernetes.io/name: cake-pricing
       app.kubernetes.io/component: cake-pricing
