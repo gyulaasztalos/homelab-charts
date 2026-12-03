@@ -19,9 +19,26 @@ Requires **`common` >= 0.6.0** (`jobs`, `cronJobs`, `database`).
 
 Public traffic reaches cake-order **only** through the `cloudflared` tunnel
 (outbound-only; no inbound ports, no exposed home IP). The internal LAN route is a
-Traefik `IngressRoute` with `default-headers` (no Authentik — abuse control is in
-the app). Both are optional at the chart level: `ingressRoute.enabled: false` drops
-the LAN route; `cloudflared.enabled: false` drops the tunnel.
+Traefik `IngressRoute` with the chart's own `cake-order-headers` middleware (no
+Authentik — abuse control is in the app; see below). Both are optional at the
+chart level: `ingressRoute.enabled: false` drops the LAN route;
+`cloudflared.enabled: false` drops the tunnel.
+
+## Headers middleware — no CSP, no Referrer-Policy
+
+`default-headers` sets its own, much looser Content-Security-Policy
+(`'unsafe-inline' 'unsafe-eval' https:`) and a Traefik headers middleware
+**overwrites** the matching response headers the app sends. cake-order sends a
+strict, self-only CSP (plus the Turnstile and Umami origins when configured) and
+`Referrer-Policy: no-referrer`, so the chart renders its own `cake-order-headers`
+Middleware instead: `default-headers` minus the CSP and Referrer-Policy, with
+`X-Frame-Options: DENY` (matching the app's `frame-ancestors 'none'`) and without
+the obsolete `X-XSS-Protection`. It keeps HSTS, `nosniff` and
+`X-Forwarded-Proto: https`.
+
+Never add a CSP here — change it in the app (`app/main.py`, `_build_csp()`).
+The public tunnel path doesn't pass through Traefik, so the app's headers reach
+visitors there anyway; this middleware only matters on the LAN route.
 
 ## Scope: chart vs. post-install
 
@@ -31,6 +48,7 @@ PrometheusRule stays in `apps/cake-order/post-install/`.
 | In the chart | how |
 |---|---|
 | app Deployment (+ gallery-prep initContainer), Service, IngressRoute | core |
+| `cake-order-headers` `Middleware` (`traefik` ns) | `middlewares:` |
 | NFS gallery PV + PVC | core |
 | postgres / app / tunnel ExternalSecrets | `externalSecrets:` |
 | ServiceMonitor | core |
@@ -58,6 +76,11 @@ hardcoded tag in a template would escape the customManager.
   builds thumbnails. It needs a writable `/tmp`, so it alone runs
   `readOnlyRootFilesystem: false` — hence the `no-read-only-root-fs` waiver; the main
   container keeps a read-only rootfs.
+- **Turnstile egress.** The app's NetworkPolicy allows HTTPS (443) to
+  Cloudflare's published IP ranges only, for Turnstile Siteverify. The ranges
+  are listed in `templates/networkpolicy.yaml`; refresh them from
+  cloudflare.com/ips if Cloudflare ever changes them (the app fails open, so a
+  stale list silently disables Turnstile rather than breaking the form).
 - **No spurious TargetDown.** The migrate/purge Job pods carry
   `app.kubernetes.io/name` but not `app`, so they never enter the Service endpoints
   (common 0.6.0). This is the fix for the `TargetDown` alert the old post-install

@@ -47,7 +47,9 @@ List-shaped, so one workload can emit several objects:
 - `configMaps:`, `externalSecrets:`, `persistentVolumes:`,
   `persistentVolumeClaims:`, `volumeClaimTemplates:` — all lists.
 
-Defaults encoded: `podAntiAffinity` on, authentik + default-headers middlewares,
+Defaults encoded: `podAntiAffinity` on, authentik + default-headers middlewares
+(apps that send their own CSP override this with a per-app copy without the CSP,
+e.g. `actual-budget-headers`, `cake-order-headers` — Traefik would overwrite it),
 `traefik-external` ingressClass, `longhorn` storageClass, the five-label block
 (`app` + four `app.kubernetes.io/*`, all set to the app name).
 
