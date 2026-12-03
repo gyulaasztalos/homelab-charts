@@ -150,6 +150,21 @@ env:
     value: https://umami.example.com/script.js
   - name: ANALYTICS_WEBSITE_ID
     value: ""
+  # Cloudflare Turnstile on the offer form — off by default. The app activates it
+  # only when enabled AND both keys are set. To enable: set TURNSTILE_ENABLED to
+  # "true", put the widget's public site key below, and uncomment the
+  # turnstile_secret_key lines in the cake-order-app-secret ExternalSecret.
+  # `optional` keeps pods starting while that key is absent.
+  - name: TURNSTILE_ENABLED
+    value: "false"
+  - name: TURNSTILE_SITE_KEY
+    value: ""
+  - name: TURNSTILE_SECRET_KEY
+    valueFrom:
+      secretKeyRef:
+        name: cake-order-app-secret
+        key: turnstile_secret_key
+        optional: true
 
 configMaps: []
 
@@ -187,6 +202,9 @@ externalSecrets:
           smtp_password: "{{ .smtp_password }}"
           rate_hash_salt: "{{ .rate_hash_salt }}"
           intake_token: "{{ .intake_token }}"
+          # Turnstile (uncomment together with the data entry below when
+          # enabling it; needs the field in the 1Password item):
+          # turnstile_secret_key: "{{ .turnstile_secret_key }}"
     data:
       - secretKey: smtp_user
         remoteRef:
@@ -204,6 +222,10 @@ externalSecrets:
         remoteRef:
           key: cake-order-app
           property: intake_token
+      # - secretKey: turnstile_secret_key
+      #   remoteRef:
+      #     key: cake-order-app
+      #     property: turnstile_secret_key
   # Cloudflare tunnel token, consumed by the cloudflared Deployment (the escape-
   # hatch template). From the cake-order-app 1Password item.
   - name: cake-order-tunnel-secret
@@ -434,7 +456,7 @@ services:
 
 # -----------------------------------------------------------------------------
 # IngressRoute — the internal LAN route. PUBLIC app: deliberately NO authentik
-# (abuse control is in the app), only the hardened default-headers middleware.
+# (abuse control is in the app), only the cake-order-headers middleware below.
 # Public traffic arrives via the cloudflared tunnel (post-install), not here.
 # -----------------------------------------------------------------------------
 ingressRoute:
@@ -447,7 +469,7 @@ ingressRoute:
       port: 80
       priority: 10
       middlewares:
-        - name: default-headers
+        - name: cake-order-headers
           namespace: traefik
 
 # -----------------------------------------------------------------------------
@@ -583,10 +605,27 @@ database:
   template: template0
 
 # -----------------------------------------------------------------------------
-# middlewares — cake-order uses the shared `default-headers` (referenced by the
-# IngressRoute); it defines no app-specific Middleware of its own.
+# middlewares (common >= 0.6.0) — cake-order-headers (traefik ns), referenced by
+# the IngressRoute above. Unlike the shared default-headers it sets NO
+# Content-Security-Policy and NO Referrer-Policy: the app sends its own strict,
+# self-only CSP (Turnstile/analytics origins included) and no-referrer, and a
+# Traefik headers middleware would overwrite them. It adds only what the app
+# leaves to the ingress: HSTS, nosniff, X-Frame-Options DENY (matching the app's
+# frame-ancestors 'none'), and X-Forwarded-Proto toward the app.
 # -----------------------------------------------------------------------------
-middlewares: []
+middlewares:
+  - name: cake-order-headers
+    namespace: traefik
+    spec:
+      headers:
+        contentTypeNosniff: true
+        forceSTSHeader: true
+        stsIncludeSubdomains: true
+        stsPreload: true
+        stsSeconds: 15552000
+        customFrameOptionsValue: DENY
+        customRequestHeaders:
+          X-Forwarded-Proto: https
 
 # -----------------------------------------------------------------------------
 # cloudflared (escape-hatch template, charts/cake-order/templates/cloudflared.yaml)
