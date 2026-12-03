@@ -6,7 +6,7 @@ This is a SECOND, distinct workload with its own identity (name/selector
 can't render it and it isn't worth a generic contract for one app — the documented
 escape hatch (a per-chart template) is the right home. The tunnel token comes from
 the cake-order-tunnel-secret ExternalSecret (rendered via common's externalSecrets);
-the ingress rule (order.anitatortai.hu → the Service) lives in the Cloudflare
+the ingress rule (anitatortai.hu → the Service) lives in the Cloudflare
 dashboard. Outbound-only: no inbound ports, no exposed home IP.
 
 The image lives in values (Renovate-annotated) — a hardcoded tag in a template

@@ -9,7 +9,7 @@ Every pod in the namespace is default-denied; only the listed flows are open.
 {{- $ns := include "common.namespace" . }}
 ---
 # A compromised cake-order pod can reach nothing but its own DB, the cake-pricing
-# intake port, DNS, SMTP and Cloudflare (Turnstile Siteverify).
+# intake port, DNS, SMTP and Cloudflare (Turnstile Siteverify), over IPv4 or IPv6.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -69,10 +69,13 @@ spec:
               kubernetes.io/metadata.name: cake-pricing
       ports:
         - port: 8000
-    # iCloud SMTP (STARTTLS)
+    # iCloud SMTP (STARTTLS). Both families: the cluster is dual-stack, so a
+    # resolver answer with an AAAA record must not hit a silent drop.
     - to:
         - ipBlock:
             cidr: 0.0.0.0/0
+        - ipBlock:
+            cidr: "::/0"
       ports:
         - port: 587
     # Cloudflare Turnstile Siteverify (challenges.cloudflare.com) over HTTPS —
@@ -138,10 +141,14 @@ spec:
           protocol: UDP
         - port: 53
           protocol: TCP
-    # Cloudflare edge: QUIC 7844 (primary) with 443 fallback
+    # Cloudflare edge: QUIC 7844 (primary) with 443 fallback. cloudflared dials
+    # IPv4 by default (--edge-ip-version 4); IPv6 is open too so switching it to
+    # `auto` or `6` needs no policy change.
     - to:
         - ipBlock:
             cidr: 0.0.0.0/0
+        - ipBlock:
+            cidr: "::/0"
       ports:
         - port: 7844
           protocol: UDP
