@@ -163,8 +163,10 @@ configMaps:
         target: _blank
         cardBlur: xl
         layout:
-          Line 0A:
-            header: false
+          Monitoring:
+            style: row
+            columns: 4
+            icon: mdi-chart-line
         quicklaunch:
           searchDescriptions: true
           hideInternetSearch: true
@@ -220,10 +222,13 @@ externalSecrets:
             # For configuration options and examples, please see:
             # https://gethomepage.dev/en/configs/services
 
-            - Line 0A:
+            - Monitoring:
                 - Grafana:
                     icon: grafana
                     href: https://grafana.example.com
+                    siteMonitor: http://grafana.monitoring.svc.cluster.local/api/health
+                    app: grafana
+                    namespace: monitoring
                     widget:
                       type: grafana
                       url: http://grafana.monitoring.svc.cluster.local
