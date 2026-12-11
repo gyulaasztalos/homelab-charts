@@ -38,13 +38,17 @@ spec:
           protocol: TCP
         - port: 51413
           protocol: UDP
-    # Homepage widget + siteMonitor (in-cluster, via the Service / LB IP)
+    # In-cluster RPC clients (homepage widget, flexget, ...) via the Service / LB IP
+    {{- with .Values.networkPolicy.rpcClientNamespaces }}
     - from:
+        {{- range . }}
         - namespaceSelector:
             matchLabels:
-              kubernetes.io/metadata.name: homepage
+              kubernetes.io/metadata.name: {{ . }}
+        {{- end }}
       ports:
         - port: 9091
+    {{- end }}
     # Flood web UI / RPC from the LAN client networks (via the LB IP)
     {{- with .Values.networkPolicy.rpcClientCidrs }}
     - from:
