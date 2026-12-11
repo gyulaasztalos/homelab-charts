@@ -15,12 +15,65 @@ jobs:
       - name: Set up Helm
         uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5
 
+      # The release lookup hits the GitHub API, which answers 403 when the
+      # runner's shared IP is over the unauthenticated rate limit (a rerun lands
+      # on another runner and passes). So the lookup sends the job token (a
+      # per-repo limit, not per-IP), and both downloads are retried with a
+      # growing wait before the step gives up.
       - name: Install kubeconform
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          KC_VERSION="$(curl -fsSL https://api.github.com/repos/yannh/kubeconform/releases/latest | grep -oP '"tag_name":\s*"\K[^"]+')"
-          curl -fsSL "https://github.com/yannh/kubeconform/releases/download/${KC_VERSION}/kubeconform-linux-amd64.tar.gz" \
-            | tar xz kubeconform
-          sudo install -m 0755 kubeconform /usr/local/bin/kubeconform
+          set -euo pipefail
+
+          # fetch URL OUTFILE [extra curl args...]
+          # Up to MAX_ATTEMPTS tries, waiting 15s, 30s, 45s, ... in between.
+          # On a failed try the start of the response body is printed, so the
+          # log shows WHY the server refused (e.g. "API rate limit exceeded").
+          fetch()
+          {
+            local URL="${1}"
+            local OUT="${2}"
+            shift 2
+            local MAX_ATTEMPTS=5
+            local ATTEMPT=1
+            local STATUS
+
+            while true
+            do
+              # -w prints the HTTP status; a connection failure prints 000
+              STATUS="$(curl -sSL -o "${OUT}" -w '%{http_code}' "$@" "${URL}" || true)"
+              if [ "${STATUS}" = "200" ]
+              then
+                return 0
+              fi
+
+              echo "::warning::${URL} answered HTTP ${STATUS} (attempt ${ATTEMPT}/${MAX_ATTEMPTS})"
+              head -c 300 "${OUT}" 2>/dev/null || true
+              echo
+
+              if [ "${ATTEMPT}" -ge "${MAX_ATTEMPTS}" ]
+              then
+                echo "::error::giving up on ${URL} after ${MAX_ATTEMPTS} attempts"
+                return 1
+              fi
+
+              sleep $(( ATTEMPT * 15 ))
+              ATTEMPT=$(( ATTEMPT + 1 ))
+            done
+          }
+
+          RELEASE_JSON="${RUNNER_TEMP}/kubeconform-release.json"
+          TARBALL="${RUNNER_TEMP}/kubeconform-linux-amd64.tar.gz"
+
+          fetch "https://api.github.com/repos/yannh/kubeconform/releases/latest" "${RELEASE_JSON}" \
+            -H "Authorization: Bearer ${GH_TOKEN}"
+          KC_VERSION="$(grep -oP '"tag_name":\s*"\K[^"]+' "${RELEASE_JSON}")"
+
+          fetch "https://github.com/yannh/kubeconform/releases/download/${KC_VERSION}/kubeconform-linux-amd64.tar.gz" "${TARBALL}"
+          tar xzf "${TARBALL}" -C "${RUNNER_TEMP}" kubeconform
+
+          sudo install -m 0755 "${RUNNER_TEMP}/kubeconform" /usr/local/bin/kubeconform
           kubeconform -v
 
       - name: Lint, template and validate every wrapper chart
