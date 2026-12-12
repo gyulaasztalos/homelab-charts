@@ -1,8 +1,8 @@
 # unbound
 
 [Unbound](https://nlnetlabs.nl/projects/unbound/) recursive DNS resolver
-([klutchell/unbound](https://hub.docker.com/r/klutchell/unbound)), forwarding
-upstream over DNS-over-TLS, with a Prometheus exporter sidecar. Rendered through
+([klutchell/unbound](https://hub.docker.com/r/klutchell/unbound)), resolving
+recursively from the root servers, with a Prometheus exporter sidecar. Rendered through
 the [`common`](../common) library chart.
 
 Requires **`common` >= 0.3.0** for `extraContainers`.
@@ -57,8 +57,9 @@ waiver is preserved on the Deployment via `controller.annotations`.
 
 Unusually, the two files are **identical** — same situation as vcgen-exporter.
 Nothing in `unbound.conf` or `forward-records.conf` is homelab-specific: it is
-stock upstream tuning, RFC1918 `access-control` ranges, and Cloudflare DoT
-forwarders. The GitOps copy is kept in full anyway so
+stock upstream tuning and RFC1918 `access-control` ranges. `forward-records.conf`
+(Cloudflare DoT forwarders) is kept for reference only: its `include` is commented
+out, so unbound resolves from the root servers itself. The GitOps copy is kept in full anyway so
 `apps/unbound/values.yaml` remains the complete statement of what is deployed.
 
 Both ConfigMaps are chart-owned, so `checksum/config` covers them: editing either

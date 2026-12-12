@@ -8,7 +8,7 @@
 # overrides this file at deploy time via Helm `valueFiles`. The chart renders
 # validly on these defaults alone (CI renders it).
 #
-# Unbound is a recursive DNS resolver forwarding upstream over DNS-over-TLS.
+# Unbound is a full recursive DNS resolver, resolving from the root servers.
 # Nothing in the config below is homelab-specific — it is stock upstream tuning
 # plus RFC1918 access-control — so the GitOps values are identical to these.
 #

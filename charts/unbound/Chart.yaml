@@ -1,6 +1,6 @@
 apiVersion: v2
 name: unbound
-description: Unbound recursive DNS resolver (klutchell/unbound) with a metrics exporter sidecar — DNS-over-TLS forwarding for the homelab.
+description: Unbound recursive DNS resolver (klutchell/unbound) with a metrics exporter sidecar — full recursive resolution for the homelab.
 icon: https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/unbound.svg
 type: application
 version: 0.1.0
