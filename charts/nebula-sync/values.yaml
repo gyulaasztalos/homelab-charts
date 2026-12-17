@@ -101,7 +101,7 @@ configMaps:
       FULL_SYNC: "false"
       RUN_GRAVITY: "false"
       CRON: "55 2 * * *"
-      CLIENT_SKIP_TLS_VERIFICATION: "true"
+      CLIENT_SKIP_TLS_VERIFICATION: "false"
       TZ: "Europe/Budapest"
       SYNC_CONFIG_DNS: "true"
       SYNC_CONFIG_DNS_EXCLUDE: "interface,upstreams"
