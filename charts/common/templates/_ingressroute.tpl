@@ -7,8 +7,8 @@ path prefixes, or one host per backing service) from ONE IngressRoute object.
     enabled: true                        # optional; set false to skip entirely
     ingressClassName: traefik-external   # optional; default traefik-external
     entryPoint: websecure                # optional; default websecure
-    tlsSecretName: example-com-tls       # optional; empty or unset renders `tls: {}`,
-                                         # served by Traefik's default TLSStore
+    tlsSecretName: example-com-tls       # optional; empty or unset renders a reference to
+                                         # Traefik's default TLSStore, which serves the cert
     routes:
       - host: <app>.example.com          # REQUIRED per route
         pathPrefix: /api                 # optional; when set the match becomes
@@ -81,7 +81,9 @@ spec:
   tls:
     secretName: {{ $ir.tlsSecretName }}
   {{- else }}
-  tls: {}
+  tls:
+    store:
+      name: default
   {{- end }}
 {{- end }}
 {{- end -}}

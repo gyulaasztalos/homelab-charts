@@ -31,7 +31,9 @@ spec:
   tls:
     secretName: {{ .tlsSecretName }}
   {{- else }}
-  tls: {}
+  tls:
+    store:
+      name: default
   {{- end }}
 {{- end }}
 {{- end }}
