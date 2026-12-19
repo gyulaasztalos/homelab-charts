@@ -219,7 +219,7 @@ ingressRoute:
   enabled: true
   ingressClassName: traefik-external
   entryPoint: websecure
-  tlsSecretName: example-com-tls
+  tlsSecretName: ""
   routes:
     - host: flexget.example.com
       port: 5050

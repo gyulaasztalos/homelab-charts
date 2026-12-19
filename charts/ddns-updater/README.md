@@ -17,7 +17,7 @@ config** (`example.com` hostnames, sample 1Password refs) plus every default, so
 it renders on its own and anyone can fork it. The **real deployment config** lives
 in the GitOps repo (`apps/ddns-updater/values.yaml`) and is layered over this chart
 by the ArgoCD Application via `helm.valueFiles`. Override at minimum:
-`ingressRoute.routes[].host`, `ingressRoute.tlsSecretName`, the `externalSecrets`
+`ingressRoute.routes[].host`, the `externalSecrets`
 domains/refs and `SHOUTRRR_ADDRESSES`.
 
 ## Values
@@ -53,7 +53,7 @@ defaults (generic example values). This table documents them.
 | `initContainers` | `[]` | None. |
 | `services` | `[{name: ddns-updater, ClusterIP, webui 8000}]` | Service **list** — one workload can expose several; `enabled: false` skips one. |
 | `ingressRoute.enabled` | `true` | Render the Traefik IngressRoute (set false to skip). |
-| `ingressRoute.tlsSecretName` | `example-com-tls` | TLS secret (override in GitOps values). |
+| `ingressRoute.tlsSecretName` | `""` | TLS secret; empty renders `tls: {}`, served by Traefik's default TLSStore. |
 | `ingressRoute.routes` | 1 route → webui 8000 | `routes` **list** inside the single IngressRoute (host/serviceName/port/priority/middlewares per route). |
 | `ingressRoute.routes[].host` | `ddns-updater.example.com` | Route host (override in GitOps values). |
 | `ingressRoute.routes[].middlewares` | authentik + default-headers | Browser-path auth middlewares. |

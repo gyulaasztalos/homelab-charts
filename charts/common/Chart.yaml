@@ -4,6 +4,9 @@ description: >-
   HomeLab library chart. Named templates for the standard resource set (deployment/statefulset/daemonset, service, Traefik IngressRoute, Prometheus ServiceMonitor, PVC, ExternalSecret, ConfigMap) encoding homelab conventions.
 icon: https://helm.sh/img/helm.svg
 type: library
+# 0.8.0 — ingressRoute.tlsSecretName empty or unset renders `tls: {}` (Traefik's
+#         default TLSStore serves the certificate, no Secret copy per namespace);
+#         it used to fall back to `example-com-tls`. A set value renders as before.
 # 0.7.0 — common.service gains optional `ipFamilyPolicy` + `ipFamilies` (standard
 #         Service fields; needed for transmission's dual-stack MetalLB LBs). Purely
 #         additive: a service that sets neither renders exactly as before.
@@ -38,6 +41,6 @@ type: library
 #         container, passed through verbatim). Added for unbound's exporter.
 # 0.2.0 — serviceAccount gains an optional `secrets:` back-reference and an
 #         optional long-lived `tokenSecret` (kubernetes.io/service-account-token).
-version: 0.7.0
+version: 0.8.0
 maintainers:
   - name: gyulaasztalos

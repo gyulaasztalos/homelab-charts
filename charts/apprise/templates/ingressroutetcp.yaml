@@ -27,7 +27,11 @@ spec:
           namespace: {{ include "common.namespace" $ }}
           port: {{ .service.port }}
           nativeLB: {{ .service.nativeLB | default false }}
+  {{- if .tlsSecretName }}
   tls:
     secretName: {{ .tlsSecretName }}
+  {{- else }}
+  tls: {}
+  {{- end }}
 {{- end }}
 {{- end }}

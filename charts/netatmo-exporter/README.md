@@ -18,7 +18,7 @@ config** (`example.com` host, sample 1Password refs) plus every default, so it
 renders on its own and anyone can fork it. The **real deployment config** lives in
 the GitOps repo (`apps/netatmo-exporter/values.yaml`) and is layered over this
 chart by the ArgoCD Application via `helm.valueFiles`. Override at minimum:
-`ingressRoute.routes[].host`, `ingressRoute.tlsSecretName`,
+`ingressRoute.routes[].host`,
 `NETATMO_EXPORTER_EXTERNAL_URL` and the `externalSecrets` refs.
 
 ## Notes

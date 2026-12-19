@@ -403,7 +403,7 @@ ingressRoute:
   enabled: true
   ingressClassName: traefik-external
   entryPoint: websecure
-  tlsSecretName: example-com-tls
+  tlsSecretName: ""
   routes:
     - host: homepage.example.com
       serviceName: homepage

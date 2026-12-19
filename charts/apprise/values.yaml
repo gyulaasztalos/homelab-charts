@@ -350,7 +350,7 @@ ingressRoute:
   enabled: true
   ingressClassName: traefik-external
   entryPoint: websecure
-  tlsSecretName: example-com-tls
+  tlsSecretName: ""
   routes:
     - host: apprise.example.com
       pathPrefix: /notify
@@ -440,4 +440,4 @@ ingressRouteTCP:
     name: apprise
     port: 8025
     nativeLB: true
-  tlsSecretName: example-com-tls
+  tlsSecretName: ""
