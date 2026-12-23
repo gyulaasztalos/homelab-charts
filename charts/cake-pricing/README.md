@@ -49,6 +49,8 @@ PrometheusRule (observability) stays in `apps/cake-pricing/post-install/`.
   `app.kubernetes.io/name` but **not** `app`, so they never enter the Service's
   endpoints (no spurious `TargetDown`). The Service *also* uses a custom
   name+component selector as belt-and-suspenders.
+- **Two ports.** `http` (80 → 8000) is the whole app; `intake` (8001) serves only
+  `POST /api/intake/offers`, for cake-order. Needs an image that runs `app.serve`.
 - **Two IngressRoute routes.** `/calendar/` (priority 20) skips Authentik —
   calendar apps can't do browser forward-auth, and the path embeds an unguessable
   `CALENDAR_TOKEN` the app verifies — keeping only `cake-pricing-headers`. The
