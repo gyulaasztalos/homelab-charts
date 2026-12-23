@@ -36,6 +36,7 @@ PrometheusRule (observability) stays in `apps/cake-pricing/post-install/`.
 | app Deployment, Service, IngressRoute | PrometheusRule |
 | 4 ExternalSecrets (postgres/intake/calendar/smtp) | |
 | ServiceMonitor | |
+| `NetworkPolicy` — per-chart template `templates/networkpolicy.yaml` | |
 | migrate `Job` (PreSync hook) — `jobs:` | |
 | price-sync `CronJob` — `cronJobs:` | |
 | CNPG `Database` (`databases` ns) — `database:` | |
@@ -51,6 +52,10 @@ PrometheusRule (observability) stays in `apps/cake-pricing/post-install/`.
   name+component selector as belt-and-suspenders.
 - **Two ports.** `http` (80 → 8000) is the whole app; `intake` (8001) serves only
   `POST /api/intake/offers`, for cake-order. Needs an image that runs `app.serve`.
+- **NetworkPolicy** (per-chart template, incoming traffic only). The app has no
+  login of its own, so only Traefik and Prometheus pods reach `:8000`, and only
+  cake-order reaches `:8001`. Any other in-cluster client is refused until it gets a
+  rule; do not add one for `:8000` lightly, it includes the export and the restore.
 - **Two IngressRoute routes.** `/calendar/` (priority 20) skips Authentik —
   calendar apps can't do browser forward-auth, and the path embeds an unguessable
   `CALENDAR_TOKEN` the app verifies — keeping only `cake-pricing-headers`. The

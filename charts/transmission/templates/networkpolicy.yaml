@@ -2,7 +2,7 @@
 transmission escape-hatch template: a default-deny NetworkPolicy that contains the
 one workload exposed to the internet through a WAN port forward (peer port 51413).
 Bespoke security rules for one app — the escape hatch, not a generic contract
-(cake-order is the only other chart with a NetworkPolicy; N=2 stays per-chart).
+(cake-order and cake-pricing have their own, equally specific ones).
 
 A compromised transmission pod can reach the internet over IPv4 (peers, trackers,
 the blocklist and the Flood UI download) but nothing on the LAN or in the cluster

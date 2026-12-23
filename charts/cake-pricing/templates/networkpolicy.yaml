@@ -1,0 +1,59 @@
+{{- /*
+cake-pricing escape-hatch template: who may connect to the app from inside the
+cluster. The app has no login of its own (Authentik sits at the ingress), so a pod
+that reaches :8000 directly can read the customers, download the full export and
+restore a backup. Bespoke rules for one app — the escape hatch, not a generic
+contract.
+
+Incoming traffic only. Egress stays open: the migrate Job and the price-sync
+CronJob carry the same app.kubernetes.io/name label and need Postgres, the
+árfigyelő CDN and SMTP.
+
+Kubelet probes come from the pod's own node, which k3s' policy controller always
+admits.
+*/ -}}
+{{- $app := include "common.name" . }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $app }}
+  namespace: {{ include "common.namespace" . }}
+  labels:
+{{ include "common.labels" . | indent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: {{ $app }}
+  policyTypes: [Ingress]
+  ingress:
+    # The whole app: Traefik (behind Authentik) and the Prometheus /metrics scrape.
+    # namespaceSelector + podSelector in ONE item means both must match.
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: traefik
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: traefik
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: prometheus
+      ports:
+        - port: 8000
+          protocol: TCP
+    # Only POST /api/intake/offers answers here. cake-order faces the internet, so
+    # never give it :8000.
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: cake-order
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: cake-order
+      ports:
+        - port: 8001
+          protocol: TCP
