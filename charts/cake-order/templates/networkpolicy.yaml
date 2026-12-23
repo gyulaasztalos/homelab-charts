@@ -62,14 +62,13 @@ spec:
               kubernetes.io/metadata.name: databases
       ports:
         - port: 5432
-    # cake-pricing intake API (§8a). 8001 serves only that; 8000 is the whole app
-    # and stays open until cake-order's BACKEND_URL points at 8001.
+    # cake-pricing intake API (§8a). 8001 serves only that; never open 8000, which
+    # is the whole app with every customer in it.
     - to:
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: cake-pricing
       ports:
-        - port: 8000
         - port: 8001
     # iCloud SMTP (STARTTLS). Both families: the cluster is dual-stack, so a
     # resolver answer with an AAAA record must not hit a silent drop.
