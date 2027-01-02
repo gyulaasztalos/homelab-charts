@@ -1,7 +1,7 @@
 # flexget
 
-[FlexGet](https://flexget.com) automation (LinuxServer.io build,
-`lscr.io/linuxserver/flexget`) — RSS/feed download automation with a web UI.
+[FlexGet](https://flexget.com) automation (official image,
+`ghcr.io/flexget/flexget`) — RSS/feed download automation with a web UI.
 Rendered through the [`common`](../common) library chart.
 
 ## Controller — StatefulSet
@@ -22,15 +22,15 @@ structurally. The `config` volumeClaimTemplate provisions **`config-flexget-0`**
 > `../ArgoCD/apps/flexget/MIGRATION-statefulset.md`. **The cutover push deletes
 > the old PVC via ArgoCD prune — clone first, per that doc.**
 
-## LinuxServer.io security pattern
+## Security
 
-Same as apprise: the image drops privileges itself via `PUID`/`PGID` env, so the
-pod only pins `fsGroup: 1000` and does not force the container non-root — hence
-the two preserved kube-linter waivers (`no-read-only-root-fs`, `run-as-non-root`).
+Runs non-root (uid 1000) with a read-only root filesystem and no capabilities; it
+writes only to `/config` and `/tmp`. The web-UI password can only be set through the
+CLI, which stores it in the task database, so `command` sets it before every start.
 
 ## Configuration
 
-Non-secret env (`PUID`/`PGID`/`TZ`, log + config file paths) comes from a
+Non-secret env (`TZ`, log + config file paths) comes from a
 chart-owned ConfigMap via `envFrom`, so `checksum/config` covers it.
 
 flexget's **entire `config.yml`** (feeds, trackers, rules) lives in 1Password and
@@ -71,23 +71,23 @@ resources, mounts) are all **identical**. Intentional deltas:
 | Key | Default | Description |
 |-----|---------|-------------|
 | `name` | `flexget` | App name — drives resource names, labels, namespace. |
-| `image.repository` | `lscr.io/linuxserver/flexget` | LinuxServer.io image. |
-| `image.tag` | `v3.16.14-ls239` | Image tag — single source of truth; Renovate-managed. |
+| `image.repository` | `ghcr.io/flexget/flexget` | Official image. |
+| `image.tag` | `3.25.2` | Image tag — single source of truth; Renovate-managed. |
 | `controller.type` | `statefulset` | Owns a writable RWO volume ⇒ StatefulSet. |
 | `controller.updateStrategy` | RollingUpdate | Ordered, one-at-a-time (no RWO overlap). |
-| `controller.annotations` | 2 kube-linter waivers | RO-rootfs + run-as-non-root. |
 | `volumeClaimTemplates` | `config` RWO longhorn 350Mi | → `config-flexget-0` at `/config`. |
 | `serviceAccount.create` | `false` | Runs under the namespace `default` SA. |
-| `podSecurityContext` | `fsGroup: 1000` only | LinuxServer.io drops privileges via PUID/PGID. |
-| `securityContext` | `allowPrivilegeEscalation: false` | Container security context. |
+| `podSecurityContext` | uid/gid/fsGroup 1000, non-root | See Security. |
+| `securityContext` | read-only rootfs, no capabilities | Container security context. |
+| `command` | sets the web-UI password, then starts the daemon | See Security. |
 | `podAntiAffinity` | `true` | At most one replica per node. |
 | `ports` | `webui` 5050 | Container port. |
-| `envFromConfigMap` | `flexget-config` | PUID/PGID/TZ, log + config file paths. |
+| `envFromConfigMap` | `flexget-config` | TZ, log + config file paths. |
 | `env` | `FG_WEBUI_PASSWORD` (secretKeyRef) | Web-UI password from the Secret. |
-| `configMaps` | `flexget-config` | 6 env keys; covered by `checksum/config`. |
+| `configMaps` | `flexget-config` | 4 env keys; covered by `checksum/config`. |
 | `externalSecrets` | `flexget-secret` | 1Password → `config.yml` + `FG_WEBUI_PASSWORD`. |
 | `readinessProbe` / `livenessProbe` | httpGet `/` :5050 | Web-UI health. |
-| `volumeMounts` / `volumes` | secret subPath + `config` (VCT) | See configuration. |
+| `volumeMounts` / `volumes` | secret subPath + `config` (VCT) + `tmp` | See configuration. |
 | `services` | `flexget` ClusterIP :5050 | Service list. |
 | `ingressRoute` | `flexget.example.com` :5050 | authentik + default-headers. |
 | `serviceMonitor.enabled` | `false` | No metrics endpoint. |

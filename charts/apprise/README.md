@@ -1,6 +1,6 @@
 # apprise
 
-[Apprise API](https://github.com/caronc/apprise-api) (LinuxServer.io build) — the
+[Apprise API](https://github.com/caronc/apprise-api) (official image) — the
 homelab's notification fan-out hub. Services POST to it and it dispatches to
 Telegram / email / Discord / Pushover by tag. Ships a `mailrise` sidecar so
 appliances that can only send **email** reach the same fan-out. Rendered through
@@ -12,7 +12,7 @@ a per-chart escape-hatch template, not a `common` feature.
 
 ## Controller
 
-**Deployment.** Everything it holds lives in two emptyDirs; config comes from a
+**Deployment.** Everything it holds lives in emptyDirs; config comes from a
 Secret and a ConfigMap. No owned PVC, no node-local hardware.
 
 ## Two containers
@@ -25,12 +25,10 @@ Secret and a ConfigMap. No owned PVC, no node-local hardware.
 The sidecar is reached from outside the cluster through an **`IngressRouteTCP`**
 (`mailrise`), rendered by a per-chart escape-hatch template — see "Scope boundary".
 
-Note the asymmetric security contexts, both preserved from the original: the
-LinuxServer.io main image drops privileges itself via `PUID`/`PGID` env vars, so
-the pod only pins `fsGroup` and the main container is not forced non-root (hence
-the `run-as-non-root` kube-linter waiver). `mailrise` is an ordinary image and
-does get the full treatment — non-root uid 999, read-only rootfs, all capabilities
-dropped.
+Both containers run non-root (uid 1000 and 999) with a read-only root filesystem and
+no capabilities. `APPRISE_WORKER_COUNT` is 1 because the image otherwise starts one
+worker per CPU, each with its own copy of the app in memory. Reminders are off: they
+are stored in `/config`, which is an emptyDir here, so they would be lost with the pod.
 
 `mailrise` has no pinned release tag on Docker Hub, so it must use `:latest` —
 which is why the Deployment carries a `latest-tag` waiver, and why the image is
@@ -42,26 +40,25 @@ the node actually re-pull a new release rather than serve its first cached
 
 ## The auth-critical route table
 
-Three routes on one host, ranked by priority — and **two of them must have no
+Two routes on one host, ranked by priority — and **one of them must have no
 authentication**:
 
 | Route | Priority | Middlewares |
 |---|---|---|
 | `Host(…) && PathPrefix(/notify)` | 25 | **none** |
-| `Host(…) && PathPrefix(/apprise)` | 20 | **none** |
 | `Host(…)` | 10 | authentik + default-headers |
 
-`/notify` and `/apprise` are the **machine-facing API**. Every notification
+`/notify` is the **machine-facing API**. Every notification
 producer in the cluster — ddns-updater, flexget, grafana, alertmanager, restic,
 watchtower, unattended-upgrades, transmission — POSTs there with no browser
-session. Putting authentik forward-auth in front of them would 302 each producer
+session. Putting authentik forward-auth in front of it would 302 each producer
 to a login page and silently break notifications cluster-wide. The catch-all
 route is the human-facing UI and *does* get the default middlewares.
 
 This app is the reason `common` 0.4.0 exists:
 
 - **`pathPrefix`** — the match was previously hardcoded to `Host(…)` alone, so
-  the three routes could not be distinguished.
+  the routes could not be distinguished.
 - **`middlewares: []` now really means none.** Helm's `default` treats an empty
   list as empty, so `[] | default (authentik, default-headers)` returned the
   defaults — the documented "set `[]` to drop auth" silently did the opposite.
@@ -69,8 +66,12 @@ This app is the reason `common` 0.4.0 exists:
   `tests/test-toggles.sh` asserts both directions, and was verified to fail
   against the old template.
 
-Higher priority wins in Traefik, so the two prefix routes must outrank the
-catch-all.
+Higher priority wins in Traefik, so the prefix route must outrank the catch-all.
+
+Because the API has no login, `APPRISE_CONFIG_LOCK` keeps anyone from reading or
+changing the notification URLs (they hold tokens and passwords), and
+`APPRISE_STATELESS_MODE: disabled` refuses messages to addresses the caller brings.
+Senders must use `/notify/apprise` with a tag.
 
 ## Scope boundary
 
@@ -114,24 +115,24 @@ spec**, and the **entire mailrise sidecar**. Remaining deltas:
 | Key | Default | Description |
 |-----|---------|-------------|
 | `name` | `apprise` | App name — drives resource names, labels, namespace. |
-| `image.repository` | `lscr.io/linuxserver/apprise-api` | Main container image. |
-| `image.tag` | `v1.2.0-ls193` | Image tag — single source of truth; Renovate-managed. |
+| `image.repository` | `caronc/apprise` | Main container image. |
+| `image.tag` | `2.5.0` | Image tag — single source of truth; Renovate-managed. |
 | `controller.type` | `deployment` | Stateless ⇒ Deployment. |
-| `controller.annotations` | 3 kube-linter waivers | RO-rootfs, run-as-non-root, latest-tag. |
+| `controller.annotations` | 1 kube-linter waiver | latest-tag, for mailrise. |
 | `serviceAccount.create` | `false` | Runs under the namespace `default` SA. |
-| `podSecurityContext` | `fsGroup: 1000` only | LinuxServer.io images drop privileges via PUID/PGID. |
-| `securityContext` | `allowPrivilegeEscalation: false` | Main container. |
+| `podSecurityContext` | uid/gid/fsGroup 1000, non-root | Main container; mailrise sets its own user. |
+| `securityContext` | read-only rootfs, no capabilities | Main container. |
 | `podAntiAffinity` | `true` | At most one replica per node. |
 | `ports` | `http` 8000 | Main container port. |
-| `env` | PUID/PGID/TZ/stateful-mode/attach-size | Plain env vars, no envFrom. |
+| `env` | TZ + `APPRISE_*` settings | Plain env vars, no envFrom. |
 | `configMaps` | `mailrise-config` | SMTP-sender → apprise-tag routing table. |
 | `externalSecrets` | `apprise-config` | 1Password refs → `apprise.yml` (the notification URLs). |
-| `resources` | 96–256Mi / 100–200m | Main container. |
+| `resources` | 160–256Mi, 10m | Main container. |
 | `readinessProbe` / `livenessProbe` | httpGet `/status` :8000 | Health checks. |
-| `volumes` / `volumeMounts` | 2 emptyDirs + secret + configMap | `attachments`, `config`. |
+| `volumes` / `volumeMounts` | 3 emptyDirs + secret + configMap | `attachments`, `config`, `tmp`. |
 | `extraContainers` | `mailrise` sidecar | SMTP :8025 → apprise. |
 | `services` | `apprise` ClusterIP :8000, :8025 | Service list. |
-| `ingressRoute` | 3 routes (see above) | Two unauthenticated API prefixes + guarded UI. |
+| `ingressRoute` | 2 routes (see above) | Unauthenticated API prefix + guarded UI. |
 | `ingressRouteTCP` | `mailrise` (HostSNI(`*`) → :8025) | Per-chart escape-hatch template: SMTP TCP router on the `mailsecure` entryPoint. |
 | `serviceMonitor.enabled` | `true` | Scrapes `/metrics` on the http port. |
 | `persistentVolumeClaims` / `persistentVolumes` | `[]` | None. |

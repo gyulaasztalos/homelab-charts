@@ -1,6 +1,6 @@
 apiVersion: v2
 name: apprise
-description: Apprise API notification gateway (LinuxServer.io) with a mailrise SMTP-to-Apprise sidecar — the homelab's notification fan-out hub.
+description: Apprise API notification gateway with a mailrise SMTP-to-Apprise sidecar — the homelab's notification fan-out hub.
 icon: https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/apprise.png
 type: application
 version: 0.1.0

@@ -41,23 +41,26 @@ pinned with the `metallb.io/loadBalancerIPs` annotation instead.
 
 **RPC over IPv6:** `rpc-bind-address` is `::`. libevent binds without
 `IPV6_V6ONLY`, so the socket accepts both families, and IPv4 clients may show
-up in v4-mapped form (`::ffff:10.x`). The allow-list (`WHITELIST` /
-`rpc-whitelist`) therefore lists both forms plus the IPv6 LAN prefix.
+up in v4-mapped form (`::ffff:10.x`). The allow-list
+(`rpc-whitelist`) therefore lists both forms plus the IPv6 LAN prefix.
 Transmission matches these as plain wildcard strings, not CIDRs. IPv6
 **egress** stays fully blocked by the NetworkPolicy; only inbound IPv6 is
 added, and replies to it pass because the policy is stateful.
 
-## LinuxServer.io security pattern
+## Security
 
-Same as flexget/apprise: PUID/PGID drop privileges in-image, the pod pins only
-`fsGroup: 119` (the transmission group), and the two kube-linter waivers
-(`no-read-only-root-fs`, `run-as-non-root`) are preserved — the get-flood
-initContainer also `apk add`s tools, needing root + a writable rootfs.
+Everything runs as uid 1113, the owner of the files on the NFS share, with a read-only
+root filesystem and no capabilities. The Transmission project publishes no image, so
+this uses LinuxServer.io's, but not its start script: that needs root, or a `/run`
+owned by the container's user, which Kubernetes doesn't offer. `command` starts the
+daemon directly instead, and `settings.json` sets everything the script would derive
+from `PUID`, `WHITELIST`, `HOST_WHITELIST`, `PEERPORT`, `USER` and `PASS`. The
+initContainer uses busybox' own `wget` and `unzip`, so it installs nothing.
 
 ## Configuration
 
-`transmission-config` ConfigMap (PUID/PGID/TZ/whitelists) via `envFrom`; the RPC
-`USER`/`PASS` from the ExternalSecret. The full `settings.json` is rendered by the
+`transmission-config` ConfigMap (TZ, web UI path) via `envFrom`; the RPC
+`USER`/`PASS` from the ExternalSecret, used by the probes only. The full `settings.json` is rendered by the
 ExternalSecret (ESO templates the credentials into it) and seeded into `/config` by
 the initContainer. The notification script (torrent-done → Apprise) is a chart
 ConfigMap file mounted 0755. Both ConfigMaps are chart-owned, so `checksum/config`
